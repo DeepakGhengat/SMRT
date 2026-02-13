@@ -1,0 +1,855 @@
+// ══════════════════════════════════════════════════════════════════════
+// Pro V4 [SMRT Algo] — Complete Rewrite
+// Exact recreation matching actual V4 settings panel & chart visuals
+// Pine Script v5 | Overlay Mode
+// ══════════════════════════════════════════════════════════════════════
+
+//@version=5
+indicator("Pro V4 [SMRT Algo]", overlay=true, max_lines_count=500, max_labels_count=500, max_boxes_count=500, max_bars_back=5000)
+
+// ┌──────────────────────────────────────────────────────────────────┐
+// │                        BASIC SETTINGS                           │
+// └──────────────────────────────────────────────────────────────────┘
+
+string GRP1 = "BASIC SETTINGS"
+showSignals    = input.bool(true, "Show Signals", group=GRP1)
+aiClassifier   = input.string("Advance", "AI Classifier Type", options=["Basic", "Normal", "Advance"],
+     tooltip="Basic = All signals · Normal = Filtered · Advance = High-confidence only", group=GRP1)
+sigSensitivity = input.int(4, "Signal Sensitivity", minval=1, maxval=15, group=GRP1)
+sigCalibration = input.int(10, "Signal Calibration", minval=1, maxval=20,
+     tooltip="Calibrates signal confirmation threshold", group=GRP1)
+tradingType    = input.string("Scalp", "Trading Type", options=["Scalp", "Swing"], group=GRP1)
+labelOffsetOn  = input.bool(false, "Label Offset", inline="lo", group=GRP1)
+labelOffsetVal = input.int(6, "", minval=0, maxval=20, inline="lo", group=GRP1)
+candleColoring = input.string("Gradient", "Candle Coloring", options=["Gradient", "Default", "None"], group=GRP1)
+colBull        = input.color(#01d7ee, "Colors", inline="cc", group=GRP1)
+colBear        = input.color(#cd0542, "", inline="cc", group=GRP1)
+colSide        = input.color(#7b2fa0, "", inline="cc", group=GRP1)
+
+// ┌──────────────────────────────────────────────────────────────────┐
+// │                       ENHANCE SYSTEMS                           │
+// └──────────────────────────────────────────────────────────────────┘
+
+string GRP2 = "ENHANCE SYSTEMS"
+fibOn    = input.bool(false, "Fibonacci Number(Price Noise)", inline="e1", group=GRP2)
+fibVal   = input.float(30, "", inline="e1", group=GRP2)
+lrOn     = input.bool(false, "Linear Regression(Price Mean)", inline="e2", group=GRP2)
+lrVal    = input.float(2, "", inline="e2", group=GRP2)
+trngOn   = input.bool(false, "Trend Ranges(Price Range)", inline="e3", group=GRP2)
+trngVal  = input.float(100, "", inline="e3", group=GRP2)
+trueOn   = input.bool(false, "True Range(Price Volatility)", inline="e4", group=GRP2)
+trueVal  = input.float(3.5, "", inline="e4", group=GRP2)
+liqFiltOn = input.bool(false, "Liquidity Ratio(Price Sweep)", inline="e5", group=GRP2)
+liqFiltVal = input.float(35, "", inline="e5", group=GRP2)
+dfOn     = input.bool(false, "Dynamic Flow(Price Flow)", inline="e6", group=GRP2)
+dfVal    = input.float(4, "", inline="e6", group=GRP2)
+maFiltOn = input.bool(false, "Moving Average(Price Average)", inline="e7", group=GRP2)
+maFiltVal = input.float(0.5, "", inline="e7", group=GRP2)
+
+// ┌──────────────────────────────────────────────────────────────────┐
+// │                      DASHBOARD SETTINGS                         │
+// └──────────────────────────────────────────────────────────────────┘
+
+string GRP3 = "DASHBOARD SETTINGS"
+dashOn   = input.bool(true, "Dashboard", group=GRP3)
+dashLoc  = input.string("Bottom Right", "Location", options=["Top Right", "Bottom Right", "Bottom Left"], group=GRP3)
+dashSz   = input.string("Small", "Size", options=["Tiny", "Small", "Normal"], group=GRP3)
+
+// ┌──────────────────────────────────────────────────────────────────┐
+// │                      INDICATOR OVERLAY                          │
+// └──────────────────────────────────────────────────────────────────┘
+
+string GRP4    = "INDICATOR OVERLAY"
+string GRP4F   = "FILTERS"
+chOn     = input.bool(false, "Channel Breaks", inline="o1", group=GRP4)
+chLen    = input.int(6, "", inline="o1", group=GRP4)
+chFilt   = input.string("All", "", options=["All", "Bullish", "Bearish"], inline="o1", group=GRP4F)
+tlOn     = input.bool(false, "Trend Lines", inline="o2", group=GRP4)
+tlLen    = input.int(20, "", inline="o2", group=GRP4)
+tlFilt   = input.string("All", "", options=["All", "Bullish", "Bearish"], inline="o2", group=GRP4F)
+trOn     = input.bool(false, "Trend Ribbon", inline="o3", group=GRP4)
+trSmth   = input.int(2, "", inline="o3", group=GRP4)
+trFilt   = input.string("All", "", options=["All", "Bullish", "Bearish"], inline="o3", group=GRP4F)
+rcOn     = input.bool(false, "Reversal Cloud", inline="o4", group=GRP4)
+rcMult   = input.float(1, "", step=0.1, inline="o4", group=GRP4)
+rcFilt   = input.string("All", "", options=["All", "Bullish", "Bearish"], inline="o4", group=GRP4F)
+msrOn    = input.bool(false, "Market Stairs", inline="o5", group=GRP4)
+msrSens  = input.int(2, "", inline="o5", group=GRP4)
+msrFilt  = input.string("All", "", options=["All", "Bullish", "Bearish"], inline="o5", group=GRP4F)
+ttOn     = input.bool(false, "Trend Trail", inline="o6", group=GRP4)
+ttFact   = input.float(1.5, "", step=0.1, inline="o6", group=GRP4)
+ttFilt   = input.string("All", "", options=["All", "Bullish", "Bearish"], inline="o6", group=GRP4F)
+
+// ┌──────────────────────────────────────────────────────────────────┐
+// │                      MARKET STRUCTURE                           │
+// └──────────────────────────────────────────────────────────────────┘
+
+string GRP5 = "MARKET STRUCTURE"
+msOn       = input.bool(true, "Market Structure", group=GRP5)
+swingOn    = input.bool(true, "Swing", inline="sw", group=GRP5)
+swingLen   = input.int(100, "", inline="sw", group=GRP5)
+mapOn      = input.bool(true, "Mapping Structure", inline="mp", group=GRP5)
+mapStyle   = input.string("----", "", options=["────", "----", "····"], inline="mp", group=GRP5)
+mapCol     = input.color(color.rgb(120, 123, 134), "", inline="mp", group=GRP5)
+msLogic    = input.string("Adjusted Points", "Algorithmic Logic", options=["Adjusted Points", "Extreme Points"], inline="al", group=GRP5)
+msLogicVal = input.int(5, "", inline="al", group=GRP5)
+
+// ┌──────────────────────────────────────────────────────────────────┐
+// │                        RISK MANAGER                             │
+// └──────────────────────────────────────────────────────────────────┘
+
+string GRP6 = "RISK MANAGER"
+rmType    = input.string("Fixed", "Manager Type", options=["Fixed", "Dynamic"], group=GRP6)
+rmFill    = input.bool(true, "Fill Areas", inline="r1", group=GRP6)
+rmExits   = input.bool(true, "Exits", inline="r1", group=GRP6)
+rmShift   = input.int(1, "Label Shift", inline="r1", group=GRP6)
+rmSens    = input.int(1, "TP/SL Sensitivity", minval=1, maxval=10, group=GRP6)
+
+// ┌──────────────────────────────────────────────────────────────────┐
+// │                    CUSTOM ALERT CREATOR                         │
+// └──────────────────────────────────────────────────────────────────┘
+
+string GRP7 = "CUSTOM ALERT CREATOR"
+caS   = input.string("None", "Main Signals", options=["None", "Buy", "Sell", "Both"], group=GRP7)
+caTP  = input.string("None", "Take Profit(s)", options=["None", "TP1", "TP2", "TP3", "All"], group=GRP7)
+caSL  = input.string("None", "Stop Loss(s)", options=["None", "Buy SL", "Sell SL", "Both"], group=GRP7)
+caDyn = input.string("None", "Dynamic Exit(s)", options=["None", "Buy", "Sell", "Both"], group=GRP7)
+caCB  = input.string("None", "Channel Breaks", options=["None", "Bullish", "Bearish", "Both"], inline="c1", group=GRP7)
+caTR  = input.string("None", "Trend Ribbons", options=["None", "Bullish", "Bearish", "Both"], inline="c1", group=GRP7)
+caMS  = input.string("None", "Market Stairs", options=["None", "Bullish", "Bearish", "Both"], inline="c2", group=GRP7)
+caTT  = input.string("None", "Trend Trail", options=["None", "Bullish", "Bearish", "Both"], inline="c2", group=GRP7)
+
+// ┌──────────────────────────────────────────────────────────────────┐
+// │                   AUTOMATIC ALERT SYSTEM                        │
+// └──────────────────────────────────────────────────────────────────┘
+
+string GRP8 = "AUTOMATIC ALERT SYSTEM"
+aaOn    = input.bool(false, "Automatic Alerts", inline="a1", group=GRP8)
+aaTrig  = input.string("Once Per Bar Close", "Trigger Type", options=["Once Per Bar Close", "Once Per Bar", "On Every Tick"], inline="a1", group=GRP8)
+aaData  = input.bool(false, "Additional Data", inline="a2", group=GRP8)
+aaFmt   = input.string("Txt", "Alert Type", options=["Txt", "JSON"], inline="a2", group=GRP8)
+aaSig   = input.bool(false, "Signal Condition", group=GRP8)
+aaTPOn  = input.bool(false, "Take Profits", group=GRP8)
+aaSLOn  = input.bool(false, "Stop Losses", group=GRP8)
+aaTrail = input.bool(false, "Trailing Stop", group=GRP8)
+aaStruct= input.bool(false, "Structure Breaks", group=GRP8)
+
+// ══════════════════════════════════════════════════════════════════════
+//                        GLOBAL SETUP
+// ══════════════════════════════════════════════════════════════════════
+
+isScalp  = tradingType == "Scalp"
+tMult    = isScalp ? 1.0 : 2.0
+loVal    = labelOffsetOn ? labelOffsetVal : 0
+
+atr14    = ta.atr(14)
+atr21    = ta.atr(21)
+atrSMA50 = ta.sma(atr14, 50)
+ema9     = ta.ema(close, 9)
+ema21    = ta.ema(close, 21)
+ema50    = ta.ema(close, 50)
+ema200   = ta.ema(close, 200)
+rsi14    = ta.rsi(close, 14)
+[macdL, macdS, macdH] = ta.macd(close, 12, 26, 9)
+[diP, diM, adxV]      = ta.dmi(14, 14)
+stochK   = ta.stoch(close, high, low, 14)
+volSMA   = ta.sma(volume, 20)
+volSurge = volume > volSMA * 1.3
+mfiV     = ta.mfi(hlc3, 14)
+
+// ══════════════════════════════════════════════════════════════════════
+//                     SUPERTREND ENGINE
+// ══════════════════════════════════════════════════════════════════════
+
+stFactor = float(sigSensitivity) * (isScalp ? 1.0 : 1.5)
+stPeriod = math.max(5, int(11 * tMult))
+stATR    = ta.atr(stPeriod)
+
+var float stUp  = na
+var float stDn  = na
+var int   stDir = 1
+
+stMid    = (open + close) / 2.0
+stUpCalc = stMid - stFactor * stATR
+stDnCalc = stMid + stFactor * stATR
+
+stUp := nz(stUp[1])
+stDn := nz(stDn[1])
+stUp := close[1] > stUp ? math.max(stUpCalc, stUp) : stUpCalc
+stDn := close[1] < stDn ? math.min(stDnCalc, stDn) : stDnCalc
+
+prevStDir = stDir
+stDir := close > stDn[1] ? 1 : close < stUp[1] ? -1 : nz(stDir[1], 1)
+
+stCrossUp = stDir == 1  and prevStDir == -1
+stCrossDn = stDir == -1 and prevStDir == 1
+
+// ══════════════════════════════════════════════════════════════════════
+//                   CONFLUENCE SCORING
+// ══════════════════════════════════════════════════════════════════════
+
+smaRef = ta.sma(close, math.max(5, int(sigCalibration * tMult)))
+
+bS = 0
+bS += stDir == 1 ? 1 : 0
+bS += close > ema200 ? 1 : 0
+bS += (rsi14 > 40 and rsi14 < 70) ? 1 : 0
+bS += macdH > 0 ? 1 : 0
+bS += volSurge ? 1 : 0
+bS += adxV > 20 ? 1 : 0
+bS += stochK < 80 ? 1 : 0
+bS += mfiV > 40 ? 1 : 0
+
+sS = 0
+sS += stDir == -1 ? 1 : 0
+sS += close < ema200 ? 1 : 0
+sS += (rsi14 > 30 and rsi14 < 60) ? 1 : 0
+sS += macdH < 0 ? 1 : 0
+sS += volSurge ? 1 : 0
+sS += adxV > 20 ? 1 : 0
+sS += stochK > 20 ? 1 : 0
+sS += mfiV < 60 ? 1 : 0
+
+// AI Classifier thresholds
+minC = aiClassifier == "Basic" ? 3 : aiClassifier == "Normal" ? 5 : 6
+strC = minC + 2
+
+baseBuy  = stCrossUp and close >= smaRef
+baseSell = stCrossDn and close <= smaRef
+
+// ══════════════════════════════════════════════════════════════════════
+//                    ENHANCEMENT FILTERS
+// ══════════════════════════════════════════════════════════════════════
+
+fibMA     = ta.sma(close, math.max(5, int(fibVal)))
+lrSlope   = ta.linreg(close, math.max(5, int(lrVal * 10)), 0) - ta.linreg(close, math.max(5, int(lrVal * 10)), 1)
+rocV      = ta.roc(close, math.max(2, int(dfVal)))
+emaRefDst = ta.ema(close, 200)
+
+pFib  = fibOn      ? math.abs(close - fibMA) / atr14 > 0.1 : true
+pLR   = lrOn       ? math.abs(lrSlope) > atr14 * 0.01 : true
+pTR   = trngOn     ? adxV > (100.0 - trngVal) * 0.5 : true
+pATR  = trueOn     ? atr14 > nz(atrSMA50) * (trueVal / 10.0) : true
+uWick = high - math.max(open, close)
+lWick = math.min(open, close) - low
+bSize = math.abs(close - open)
+wRat  = bSize > 0 ? (uWick + lWick) / bSize : 0.0
+pLiq  = liqFiltOn  ? wRat < liqFiltVal / 10.0 : true
+pDF   = dfOn       ? math.abs(rocV) > 0.1 : true
+maDst = emaRefDst != 0 ? math.abs(close - emaRefDst) / close * 100.0 : 0.0
+pMA   = maFiltOn   ? maDst > maFiltVal : true
+
+allFilters = pFib and pLR and pTR and pATR and pLiq and pDF and pMA
+
+// ══════════════════════════════════════════════════════════════════════
+//                     FINAL SIGNALS
+// ══════════════════════════════════════════════════════════════════════
+
+sigBuy   = baseBuy  and bS >= minC and allFilters
+sigSell  = baseSell and sS >= minC and allFilters
+sigSBuy  = baseBuy  and close > ema200 and bS >= strC and allFilters
+sigSSell = baseSell and close < ema200 and sS >= strC and allFilters
+sigBuy  := sigBuy  and not sigSBuy
+sigSell := sigSell and not sigSSell
+
+vB  = showSignals and sigBuy
+vSB = showSignals and sigSBuy
+vS  = showSignals and sigSell
+vSS = showSignals and sigSSell
+
+anyBuy  = vB or vSB
+anySell = vS or vSS
+anySig  = anyBuy or anySell
+
+// ══════════════════════════════════════════════════════════════════════
+//                    POSITION STATE & RISK MANAGER
+// ══════════════════════════════════════════════════════════════════════
+
+var int   posDir = 0
+var float entry  = na
+var bool  t1Hit  = false
+var bool  t2Hit  = false
+var bool  t3Hit  = false
+
+if anyBuy
+    posDir := 1,  entry := close, t1Hit := false, t2Hit := false, t3Hit := false
+if anySell
+    posDir := -1, entry := close, t1Hit := false, t2Hit := false, t3Hit := false
+
+// TP/SL calculations — ATR-based with sensitivity
+atrRM = ta.atr(14)
+dM1 = rmType == "Dynamic" ? math.max(0.8, math.min(2.0, atr14 / nz(atrSMA50, atr14))) : 1.0
+dM2 = rmType == "Dynamic" ? math.max(1.0, math.min(2.5, adxV / 25.0)) : 1.0
+tpBase = atrRM * float(rmSens) * tMult
+
+t1D = tpBase * 3.0 / 3.0 * dM1
+t2D = tpBase * 6.0 / 3.0 * dM1 * dM2
+t3D = tpBase * 9.0 / 3.0 * dM1 * dM2
+sLD = tpBase * 3.0 / 3.0 * 1.0 * dM1
+
+tp1 = posDir == 1 ? entry + t1D : posDir == -1 ? entry - t1D : na
+tp2 = posDir == 1 ? entry + t2D : posDir == -1 ? entry - t2D : na
+tp3 = posDir == 1 ? entry + t3D : posDir == -1 ? entry - t3D : na
+sl  = posDir == 1 ? entry - sLD  : posDir == -1 ? entry + sLD  : na
+
+tp1Brk = not t1Hit and posDir != 0 and not na(tp1) and (posDir == 1 ? high >= tp1 : low <= tp1)
+tp2Brk = not t2Hit and t1Hit and posDir != 0 and not na(tp2) and (posDir == 1 ? high >= tp2 : low <= tp2)
+tp3Brk = not t3Hit and t2Hit and posDir != 0 and not na(tp3) and (posDir == 1 ? high >= tp3 : low <= tp3)
+slBrk  = posDir != 0 and not na(sl) and (posDir == 1 ? low <= sl : high >= sl)
+
+if tp1Brk
+    t1Hit := true
+if tp2Brk
+    t2Hit := true
+if tp3Brk
+    t3Hit := true
+
+// Trailing Stop Loss
+var float trailSL = na
+var int trailDir  = 0
+trailATR = atr14 * ttFact * 2.0
+
+if anyBuy
+    trailDir := 1, trailSL := close - trailATR
+if anySell
+    trailDir := -1, trailSL := close + trailATR
+if trailDir == 1
+    trailSL := math.max(nz(trailSL, close - trailATR), close - trailATR)
+if trailDir == -1
+    trailSL := math.min(nz(trailSL, close + trailATR), close + trailATR)
+
+trailHit = (trailDir == 1 and low <= trailSL) or (trailDir == -1 and high >= trailSL)
+
+// ══════════════════════════════════════════════════════════════════════
+//                     CANDLE COLORING
+// ══════════════════════════════════════════════════════════════════════
+
+var bool tBull = true
+if anyBuy
+    tBull := true
+if anySell
+    tBull := false
+
+sideways = adxV < 20 and math.abs(macdH) < atr14 * 0.1
+gStr = math.min(adxV / 50.0, 1.0)
+
+cCol = candleColoring == "None" ? na :
+     candleColoring == "Default" ? (tBull ? colBull : colBear) :
+     sideways ? color.new(colSide, int(30 * (1 - gStr))) :
+     tBull ? color.new(colBull, int(40 * (1 - gStr))) :
+     color.new(colBear, int(40 * (1 - gStr)))
+barcolor(cCol)
+
+// ══════════════════════════════════════════════════════════════════════
+//                      SIGNAL PLOTS
+// ══════════════════════════════════════════════════════════════════════
+
+plotshape(vB, title="Buy", text="▲", style=shape.labelup, location=location.belowbar,
+     color=colBull, textcolor=color.white, size=size.small, offset=-loVal)
+plotshape(vSB, title="Strong Buy", text="▲+", style=shape.labelup, location=location.belowbar,
+     color=#00e676, textcolor=color.white, size=size.normal, offset=-loVal)
+plotshape(vS, title="Sell", text="▼", style=shape.labeldown, location=location.abovebar,
+     color=colBear, textcolor=color.white, size=size.small, offset=-loVal)
+plotshape(vSS, title="Strong Sell", text="▼+", style=shape.labeldown, location=location.abovebar,
+     color=#ff1744, textcolor=color.white, size=size.normal, offset=-loVal)
+
+// TP/SL Hit markers
+if tp1Brk and rmExits
+    label.new(bar_index, posDir == 1 ? high : low, "TP1",
+         color=color.new(colBull, 60), textcolor=colBull,
+         style=posDir == 1 ? label.style_label_down : label.style_label_up, size=size.tiny)
+if tp2Brk and rmExits
+    label.new(bar_index, posDir == 1 ? high : low, "TP2",
+         color=color.new(colBull, 60), textcolor=colBull,
+         style=posDir == 1 ? label.style_label_down : label.style_label_up, size=size.tiny)
+if tp3Brk and rmExits
+    label.new(bar_index, posDir == 1 ? high : low, "TP3",
+         color=color.new(colBull, 60), textcolor=colBull,
+         style=posDir == 1 ? label.style_label_down : label.style_label_up, size=size.tiny)
+if slBrk and rmExits
+    label.new(bar_index, posDir == 1 ? low : high, "SL",
+         color=color.new(colBear, 60), textcolor=colBear,
+         style=posDir == 1 ? label.style_label_up : label.style_label_down, size=size.tiny)
+
+// ══════════════════════════════════════════════════════════════════════
+//                  RISK MANAGER: TP/SL DISPLAY
+// ══════════════════════════════════════════════════════════════════════
+
+var line lnE  = na, var line lnSL = na
+var line lnT1 = na, var line lnT2 = na, var line lnT3 = na
+var label lbE  = na, var label lbSL = na
+var label lbT1 = na, var label lbT2 = na, var label lbT3 = na
+var linefill lfT = na, var linefill lfS = na
+
+buyAgo  = nz(ta.barssince(anyBuy), 0)
+sellAgo = nz(ta.barssince(anySell), 0)
+inPos   = posDir != 0 and not na(entry)
+
+if inPos
+    bb = anySig ? 0 : posDir == 1 ? buyAgo : sellAgo
+    x1 = bar_index - bb
+    x2 = bar_index + rmShift
+
+    line.delete(lnE), line.delete(lnSL), line.delete(lnT1), line.delete(lnT2), line.delete(lnT3)
+    label.delete(lbE), label.delete(lbSL), label.delete(lbT1), label.delete(lbT2), label.delete(lbT3)
+    linefill.delete(lfT), linefill.delete(lfS)
+
+    lnE  := line.new(x1, entry, x2, entry, color=color.rgb(149, 152, 161), width=1)
+    lnSL := line.new(x1, sl, x2, sl, color=colBear, width=1)
+    lnT1 := line.new(x1, tp1, x2, tp1, color=colBull, style=line.style_dashed, width=1)
+    lnT2 := line.new(x1, tp2, x2, tp2, color=colBull, style=line.style_dashed, width=1)
+    lnT3 := line.new(x1, tp3, x2, tp3, color=colBull, style=line.style_dashed, width=1)
+
+    lbE  := label.new(x2, entry, "Entry : " + str.tostring(math.round_to_mintick(entry)),
+         color=color.rgb(80, 80, 80, 30), textcolor=color.white, style=label.style_label_left, size=size.small)
+    lbSL := label.new(x2, sl, "Stop loss : " + str.tostring(math.round_to_mintick(sl)),
+         color=color.new(colBear, 30), textcolor=color.white, style=label.style_label_left, size=size.small)
+    lbT1 := label.new(x2, tp1, "TP 1 : " + str.tostring(math.round_to_mintick(tp1)),
+         color=color.new(colBull, 30), textcolor=color.white, style=label.style_label_left, size=size.small)
+    lbT2 := label.new(x2, tp2, "TP 2 : " + str.tostring(math.round_to_mintick(tp2)),
+         color=color.new(colBull, 30), textcolor=color.white, style=label.style_label_left, size=size.small)
+    lbT3 := label.new(x2, tp3, "TP 3 : " + str.tostring(math.round_to_mintick(tp3)),
+         color=color.new(colBull, 30), textcolor=color.white, style=label.style_label_left, size=size.small)
+
+    if rmFill
+        lfT := linefill.new(lnE, lnT3, color=posDir == 1 ? color.new(colBull, 88) : color.new(colBull, 88))
+        lfS := linefill.new(lnE, lnSL, color=color.new(colBear, 88))
+
+// ══════════════════════════════════════════════════════════════════════
+//              REVERSAL CLOUD (Modified Keltner — 3 Gradient Bands)
+// ══════════════════════════════════════════════════════════════════════
+
+rcBase  = ta.sma(close, 20)
+rcATR   = ta.atr(14) * rcMult
+
+// Upper bands (bearish reversal zones)
+rcU1    = rcBase + rcATR * 2.0
+rcU2    = rcBase + rcATR * 3.0
+rcU3    = rcBase + rcATR * 4.0
+
+// Lower bands (bullish reversal zones)
+rcL1    = rcBase - rcATR * 2.0
+rcL2    = rcBase - rcATR * 3.0
+rcL3    = rcBase - rcATR * 4.0
+
+rcShowB = rcOn and (rcFilt == "All" or rcFilt == "Bullish")
+rcShowS = rcOn and (rcFilt == "All" or rcFilt == "Bearish")
+
+// Upper cloud (bearish) — 3 layers: light → medium → dark red
+pRCu1 = plot(rcShowS ? rcU1 : na, "RC Upper 1", color=color.new(colBear, 70), display=display.none)
+pRCu2 = plot(rcShowS ? rcU2 : na, "RC Upper 2", color=color.new(colBear, 60), display=display.none)
+pRCu3 = plot(rcShowS ? rcU3 : na, "RC Upper 3", color=color.new(colBear, 50), display=display.none)
+
+fill(pRCu1, pRCu2, color=rcShowS ? color.new(colBear, 80) : na, title="RC Bear L1")
+fill(pRCu2, pRCu3, color=rcShowS ? color.new(colBear, 70) : na, title="RC Bear L2")
+
+// Lower cloud (bullish) — 3 layers: light → medium → dark cyan
+pRCl1 = plot(rcShowB ? rcL1 : na, "RC Lower 1", color=color.new(colBull, 70), display=display.none)
+pRCl2 = plot(rcShowB ? rcL2 : na, "RC Lower 2", color=color.new(colBull, 60), display=display.none)
+pRCl3 = plot(rcShowB ? rcL3 : na, "RC Lower 3", color=color.new(colBull, 50), display=display.none)
+
+fill(pRCl2, pRCl1, color=rcShowB ? color.new(colBull, 80) : na, title="RC Bull L1")
+fill(pRCl3, pRCl2, color=rcShowB ? color.new(colBull, 70) : na, title="RC Bull L2")
+
+// ══════════════════════════════════════════════════════════════════════
+//              TREND RIBBON (Multi-EMA Filled Band)
+// ══════════════════════════════════════════════════════════════════════
+
+trEma1  = ta.ema(close, 5 * trSmth)
+trEma2  = ta.ema(close, 8 * trSmth)
+trEma3  = ta.ema(close, 13 * trSmth)
+trEma4  = ta.ema(close, 21 * trSmth)
+trEma5  = ta.ema(close, 34 * trSmth)
+trEma6  = ta.ema(close, 55 * trSmth)
+trBull  = trEma1 > trEma2 and trEma2 > trEma3 and trEma3 > trEma4
+trBear  = trEma1 < trEma2 and trEma2 < trEma3 and trEma3 < trEma4
+trShow  = trOn and (trFilt == "All" or (trFilt == "Bullish" and trBull) or (trFilt == "Bearish" and trBear))
+
+trCol = trBull ? colBull : trBear ? colBear : colSide
+
+trP1 = plot(trShow ? trEma1 : na, "Ribbon 1", color=trShow ? color.new(trCol, 30) : na, linewidth=1)
+trP2 = plot(trShow ? trEma2 : na, "Ribbon 2", color=trShow ? color.new(trCol, 40) : na, linewidth=1)
+trP3 = plot(trShow ? trEma3 : na, "Ribbon 3", color=trShow ? color.new(trCol, 50) : na, linewidth=1)
+trP4 = plot(trShow ? trEma4 : na, "Ribbon 4", color=trShow ? color.new(trCol, 60) : na, linewidth=1)
+trP5 = plot(trShow ? trEma5 : na, "Ribbon 5", color=trShow ? color.new(trCol, 70) : na, linewidth=1)
+trP6 = plot(trShow ? trEma6 : na, "Ribbon 6", color=trShow ? color.new(trCol, 80) : na, linewidth=1)
+
+fill(trP1, trP2, color=trShow ? color.new(trCol, 75) : na, title="Ribbon Fill 1-2")
+fill(trP2, trP3, color=trShow ? color.new(trCol, 80) : na, title="Ribbon Fill 2-3")
+fill(trP3, trP4, color=trShow ? color.new(trCol, 83) : na, title="Ribbon Fill 3-4")
+fill(trP4, trP5, color=trShow ? color.new(trCol, 86) : na, title="Ribbon Fill 4-5")
+fill(trP5, trP6, color=trShow ? color.new(trCol, 89) : na, title="Ribbon Fill 5-6")
+
+trXUp = trOn and trBull and not trBull[1]
+trXDn = trOn and trBear and not trBear[1]
+
+// ══════════════════════════════════════════════════════════════════════
+//             CHANNEL BREAKS (Linear Regression Channel)
+// ══════════════════════════════════════════════════════════════════════
+
+chPer    = math.max(5, chLen * 20)
+chMid    = ta.linreg(close, chPer, 0)
+chDev    = ta.stdev(close, chPer) * 2.0
+chUpper  = chMid + chDev
+chLower  = chMid - chDev
+
+chShowB  = chOn and (chFilt == "All" or chFilt == "Bullish")
+chShowS  = chOn and (chFilt == "All" or chFilt == "Bearish")
+
+pChU = plot(chOn ? chUpper : na, "Channel Upper", color=chOn ? color.new(colBear, 50) : na, linewidth=1)
+pChM = plot(chOn ? chMid : na, "Channel Mid", color=chOn ? color.new(color.gray, 60) : na, linewidth=1, style=plot.style_circles)
+pChL = plot(chOn ? chLower : na, "Channel Lower", color=chOn ? color.new(colBull, 50) : na, linewidth=1)
+
+fill(pChU, pChM, color=chOn ? color.new(colBear, 92) : na, title="Channel Bear")
+fill(pChM, pChL, color=chOn ? color.new(colBull, 92) : na, title="Channel Bull")
+
+chBreakUp = chOn and ta.crossover(close, chUpper)
+chBreakDn = chOn and ta.crossunder(close, chLower)
+
+// ══════════════════════════════════════════════════════════════════════
+//              TREND LINES (Linear Regression)
+// ══════════════════════════════════════════════════════════════════════
+
+if tlOn and barstate.islast
+    tlPer = math.max(10, tlLen * 5)
+    tlY1H = ta.linreg(high, tlPer, tlPer - 1)
+    tlY2H = ta.linreg(high, tlPer, 0)
+    tlY1L = ta.linreg(low, tlPer, tlPer - 1)
+    tlY2L = ta.linreg(low, tlPer, 0)
+
+    line.new(bar_index - tlPer + 1, tlY1H, bar_index, tlY2H, color=color.new(colBear, 40), width=1, style=line.style_dashed)
+    line.new(bar_index - tlPer + 1, tlY1L, bar_index, tlY2L, color=color.new(colBull, 40), width=1, style=line.style_dashed)
+
+// ══════════════════════════════════════════════════════════════════════
+//           MARKET STAIRS (Staircase Box Visualization)
+// ══════════════════════════════════════════════════════════════════════
+
+msrPiv = math.max(2, msrSens * 3)
+msrPH  = ta.pivothigh(high, msrPiv, msrPiv)
+msrPL  = ta.pivotlow(low, msrPiv, msrPiv)
+
+var float msrBoxTop  = na
+var float msrBoxBot  = na
+var int   msrBoxLeft = na
+var int   msrStairDir = 0
+
+msrBullStep = false
+msrBearStep = false
+
+// Staircase: each new pivot creates a rectangular step
+if msrOn and not na(msrPH)
+    msrBearStep := true
+    if msrOn and (msrFilt == "All" or msrFilt == "Bearish")
+        // Bearish step — red box at the pivot high zone
+        boxTop = msrPH + atr14 * 0.5
+        boxBot = msrPH - atr14 * 0.5
+        box.new(bar_index - msrPiv, boxTop, bar_index + msrPiv * 5, boxBot,
+             border_color=color.new(colBear, 60), bgcolor=color.new(colBear, 85))
+
+if msrOn and not na(msrPL)
+    msrBullStep := true
+    if msrOn and (msrFilt == "All" or msrFilt == "Bullish")
+        // Bullish step — cyan box at the pivot low zone
+        boxTop = msrPL + atr14 * 0.5
+        boxBot = msrPL - atr14 * 0.5
+        box.new(bar_index - msrPiv, boxTop, bar_index + msrPiv * 5, boxBot,
+             border_color=color.new(colBull, 60), bgcolor=color.new(colBull, 85))
+
+// ══════════════════════════════════════════════════════════════════════
+//              TREND TRAIL (Zero-Lag Trailing)
+// ══════════════════════════════════════════════════════════════════════
+
+ttATR = ta.atr(14) * ttFact * 2.0
+var float ttVal = na
+var int   ttDir2 = 1
+
+ttUp2 = close - ttATR
+ttDn2 = close + ttATR
+
+ttVal := nz(ttVal[1])
+if close > ttVal
+    ttVal := math.max(ttUp2, ttVal)
+    ttDir2 := 1
+else
+    ttVal := math.min(ttDn2, ttVal)
+    ttDir2 := -1
+
+ttXUp = ttOn and ttDir2 == 1  and ttDir2[1] == -1
+ttXDn = ttOn and ttDir2 == -1 and ttDir2[1] == 1
+
+ttShowB = ttOn and (ttFilt == "All" or ttFilt == "Bullish")
+ttShowS = ttOn and (ttFilt == "All" or ttFilt == "Bearish")
+ttColP  = ttDir2 == 1 ? (ttShowB ? color.new(#00e676, 20) : na) : (ttShowS ? color.new(#ff1744, 20) : na)
+plot(ttOn ? ttVal : na, "Trend Trail", color=ttColP, style=plot.style_circles, linewidth=2)
+
+// ══════════════════════════════════════════════════════════════════════
+//                   MARKET STRUCTURE (BOS/CHoCH)
+// ══════════════════════════════════════════════════════════════════════
+
+msPH = ta.pivothigh(high, swingLen, swingLen)
+msPL = ta.pivotlow(low, swingLen, swingLen)
+
+var float msHH = na, var float msHL = na
+var float msLH = na, var float msLL = na
+var int   msTrend = 0
+var bool  bosUp = false, var bool bosDn = false
+var bool  chochUp = false, var bool chochDn = false
+
+bosUp := false, bosDn := false, chochUp := false, chochDn := false
+
+msAdjust = msLogic == "Adjusted Points" ? msLogicVal : 0
+
+if msOn and swingOn and not na(msPH)
+    adjPH = msPH
+    if msTrend == 1
+        if adjPH > nz(msHH)
+            msHH := adjPH
+            bosUp := true
+        else
+            msLH := adjPH
+            chochDn := true
+            msTrend := -1
+    else
+        if adjPH > nz(msLH, adjPH)
+            chochUp := true
+            msHH := adjPH
+            msTrend := 1
+        else
+            msLH := adjPH
+
+if msOn and swingOn and not na(msPL)
+    adjPL = msPL
+    if msTrend == -1
+        if adjPL < nz(msLL)
+            msLL := adjPL
+            bosDn := true
+        else
+            msHL := adjPL
+            chochUp := true
+            msTrend := 1
+    else
+        if adjPL < nz(msHL, adjPL)
+            chochDn := true
+            msLL := adjPL
+            msTrend := -1
+        else
+            msHL := adjPL
+
+// BOS/CHoCH labels & lines
+msLnStyle = mapStyle == "────" ? line.style_solid : mapStyle == "----" ? line.style_dashed : line.style_dotted
+
+if msOn and mapOn and bosUp
+    label.new(bar_index - swingLen, nz(msHH, high), "BOS", color=color.new(colBull, 80),
+         textcolor=colBull, style=label.style_label_down, size=size.tiny)
+    line.new(bar_index - swingLen*2, nz(msHH, high), bar_index, nz(msHH, high),
+         color=mapCol, style=msLnStyle, width=1)
+
+if msOn and mapOn and bosDn
+    label.new(bar_index - swingLen, nz(msLL, low), "BOS", color=color.new(colBear, 80),
+         textcolor=colBear, style=label.style_label_up, size=size.tiny)
+    line.new(bar_index - swingLen*2, nz(msLL, low), bar_index, nz(msLL, low),
+         color=mapCol, style=msLnStyle, width=1)
+
+if msOn and mapOn and chochUp
+    label.new(bar_index - swingLen, nz(msHH, high), "CHoCH", color=color.new(colBull, 80),
+         textcolor=colBull, style=label.style_label_down, size=size.tiny)
+    line.new(bar_index - swingLen*2, nz(msHH, high), bar_index, nz(msHH, high),
+         color=mapCol, style=line.style_dotted, width=1)
+
+if msOn and mapOn and chochDn
+    label.new(bar_index - swingLen, nz(msLL, low), "CHoCH", color=color.new(colBear, 80),
+         textcolor=colBear, style=label.style_label_up, size=size.tiny)
+    line.new(bar_index - swingLen*2, nz(msLL, low), bar_index, nz(msLL, low),
+         color=mapCol, style=line.style_dotted, width=1)
+
+// Pivot labels (HH/HL/LH/LL)
+if msOn and swingOn and not na(msPH)
+    pivLabel = msTrend == 1 ? "HH" : "LH"
+    pivCol   = msTrend == 1 ? colBull : colBear
+    label.new(bar_index - swingLen, msPH, pivLabel, color=color.new(pivCol, 80),
+         textcolor=pivCol, style=label.style_label_down, size=size.tiny)
+
+if msOn and swingOn and not na(msPL)
+    pivLabel2 = msTrend == -1 ? "LL" : "HL"
+    pivCol2   = msTrend == -1 ? colBear : colBull
+    label.new(bar_index - swingLen, msPL, pivLabel2, color=color.new(pivCol2, 80),
+         textcolor=pivCol2, style=label.style_label_up, size=size.tiny)
+
+// ══════════════════════════════════════════════════════════════════════
+//                       DASHBOARD
+// ══════════════════════════════════════════════════════════════════════
+
+atrR    = nz(atrSMA50) > 0 ? atr14 / atrSMA50 : 1.0
+optSens = atrR > 1.5 ? 2 : atrR > 1.2 ? 3 : atrR > 0.8 ? 4 : atrR > 0.5 ? 5 : 6
+
+// Strength calculation
+adxC   = math.min(adxV / 50.0, 1.0) * 25.0
+rsiC   = (rsi14 > 50 ? (rsi14 - 50.0) / 50.0 : (50.0 - rsi14) / 50.0) * 25.0
+macdC  = atr14 > 0 ? math.min(math.abs(macdH) / atr14, 1.0) * 25.0 : 0.0
+trndC  = (close > ema200 ? 12.5 : 0.0) + (close > ema50 ? 12.5 : 0.0)
+strPct = math.round(math.min(adxC + rsiC + macdC + trndC, 100.0), 2)
+
+// Volume calculation
+vPct = nz(volSMA) > 0 ? math.round(math.min(volume / volSMA * 100.0, 200.0), 2) : 100.0
+
+// Volatility calculation
+hATR = ta.highest(atr14, 252)
+lATR = ta.lowest(atr14, 252)
+vtPct = hATR != lATR ? math.round((atr14 - lATR) / (hATR - lATR) * 100.0, 2) : 50.0
+
+// Trend direction
+dBull = close > ema200 and ema50 > ema200
+
+if dashOn and barstate.islast
+    dP = dashLoc == "Top Right" ? position.top_right : dashLoc == "Bottom Right" ? position.bottom_right : position.bottom_left
+    dS = dashSz == "Tiny" ? size.tiny : dashSz == "Small" ? size.small : size.normal
+    bg  = color.rgb(18, 18, 22, 5)
+    br  = color.rgb(40, 40, 48)
+    hdr = color.rgb(30, 30, 38)
+
+    var table tb = table.new(dP, 2, 6, bgcolor=bg, frame_color=color.rgb(0, 0, 0), frame_width=2, border_color=br, border_width=1)
+
+    // Header
+    table.cell(tb, 0, 0, "Pro V4 [SMRT Algo] V4", text_color=colBull, bgcolor=hdr, text_size=dS)
+    table.merge_cells(tb, 0, 0, 1, 0)
+
+    // Optimal Sensitivity
+    table.cell(tb, 0, 1, "🧠 Optimal Sensitivity", text_color=color.white, bgcolor=bg, text_size=dS, text_halign=text.align_left)
+    table.cell(tb, 1, 1, str.tostring(optSens), text_color=color.white, bgcolor=bg, text_size=dS, text_halign=text.align_right)
+
+    // Strength
+    sC = strPct > 60 ? colBull : strPct > 40 ? #f0b90b : colBear
+    table.cell(tb, 0, 2, "🔥Strength", text_color=color.white, bgcolor=bg, text_size=dS, text_halign=text.align_left)
+    table.cell(tb, 1, 2, str.tostring(strPct, "#.##") + "%", text_color=sC, bgcolor=bg, text_size=dS, text_halign=text.align_right)
+
+    // Volume
+    vC = vPct >= 100 ? colBull : vPct >= 70 ? #f0b90b : color.gray
+    table.cell(tb, 0, 3, "💎 Volume", text_color=color.white, bgcolor=bg, text_size=dS, text_halign=text.align_left)
+    table.cell(tb, 1, 3, str.tostring(vPct, "#.##") + "%", text_color=vC, bgcolor=bg, text_size=dS, text_halign=text.align_right)
+
+    // Volatility
+    vtC = vtPct > 70 ? colBear : vtPct > 40 ? #f0b90b : colBull
+    table.cell(tb, 0, 4, "📊 Volatility", text_color=color.white, bgcolor=bg, text_size=dS, text_halign=text.align_left)
+    table.cell(tb, 1, 4, str.tostring(vtPct, "#.##") + "%", text_color=vtC, bgcolor=bg, text_size=dS, text_halign=text.align_right)
+
+    // Trend
+    tS = dBull ? "Bullish" : "Bearish"
+    tC = dBull ? colBull : colBear
+    tI = dBull ? "🐂" : "🐻"
+    table.cell(tb, 0, 5, tI + " Trend", text_color=color.white, bgcolor=bg, text_size=dS, text_halign=text.align_left)
+    table.cell(tb, 1, 5, tS, text_color=tC, bgcolor=bg, text_size=dS, text_halign=text.align_right)
+
+// ══════════════════════════════════════════════════════════════════════
+//                        ALERTS
+// ══════════════════════════════════════════════════════════════════════
+
+_e  = str.tostring(math.round_to_mintick(entry))
+_t1 = str.tostring(math.round_to_mintick(tp1))
+_t2 = str.tostring(math.round_to_mintick(tp2))
+_t3 = str.tostring(math.round_to_mintick(tp3))
+_sl = str.tostring(math.round_to_mintick(sl))
+_tk = syminfo.ticker
+
+buyMsg = aaFmt == "JSON" ?
+     '{"signal":"BUY","ticker":"'+_tk+'","entry":'+_e+',"tp1":'+_t1+',"tp2":'+_t2+',"tp3":'+_t3+',"sl":'+_sl+'}' :
+     "▲ BUY | "+_tk+" | Entry: "+_e+" | TP1: "+_t1+" | TP2: "+_t2+" | TP3: "+_t3+" | SL: "+_sl
+
+sellMsg = aaFmt == "JSON" ?
+     '{"signal":"SELL","ticker":"'+_tk+'","entry":'+_e+',"tp1":'+_t1+',"tp2":'+_t2+',"tp3":'+_t3+',"sl":'+_sl+'}' :
+     "▼ SELL | "+_tk+" | Entry: "+_e+" | TP1: "+_t1+" | TP2: "+_t2+" | TP3: "+_t3+" | SL: "+_sl
+
+// Static alertconditions
+alertcondition(anyBuy, title="Buy Signal", message="▲ BUY | {{ticker}} | {{close}}")
+alertcondition(anySell, title="Sell Signal", message="▼ SELL | {{ticker}} | {{close}}")
+alertcondition(vSB, title="Strong Buy", message="▲+ STRONG BUY | {{ticker}} | {{close}}")
+alertcondition(vSS, title="Strong Sell", message="▼+ STRONG SELL | {{ticker}} | {{close}}")
+alertcondition(anyBuy or anySell, title="Buy Or Sell", message="Signal | {{ticker}} | {{close}}")
+alertcondition(tp1Brk, title="TP1 Hit", message="✅ TP1 | {{ticker}}")
+alertcondition(tp2Brk, title="TP2 Hit", message="✅✅ TP2 | {{ticker}}")
+alertcondition(tp3Brk, title="TP3 Hit", message="✅✅✅ TP3 | {{ticker}}")
+alertcondition(slBrk, title="SL Hit", message="🛑 SL | {{ticker}}")
+alertcondition(trailHit, title="Trailing Stop Hit", message="⚡ Trail SL | {{ticker}}")
+alertcondition(chBreakUp, title="Channel Break Up", message="📈 Ch Breakout | {{ticker}}")
+alertcondition(chBreakDn, title="Channel Break Down", message="📉 Ch Breakdown | {{ticker}}")
+alertcondition(ttXUp, title="Trail Cross Up", message="🔼 Trail Bull | {{ticker}}")
+alertcondition(ttXDn, title="Trail Cross Down", message="🔽 Trail Bear | {{ticker}}")
+alertcondition(bosUp, title="BOS Bullish", message="📈 BOS Up | {{ticker}}")
+alertcondition(bosDn, title="BOS Bearish", message="📉 BOS Down | {{ticker}}")
+alertcondition(chochUp, title="CHoCH Bullish", message="🔄 CHoCH Up | {{ticker}}")
+alertcondition(chochDn, title="CHoCH Bearish", message="🔄 CHoCH Down | {{ticker}}")
+alertcondition(trXUp, title="Trend Ribbon Bull", message="🎀 Ribbon Bull | {{ticker}}")
+alertcondition(trXDn, title="Trend Ribbon Bear", message="🎀 Ribbon Bear | {{ticker}}")
+alertcondition(msrBullStep, title="Stairs Bull", message="🪜 Stairs Bull | {{ticker}}")
+alertcondition(msrBearStep, title="Stairs Bear", message="🪜 Stairs Bear | {{ticker}}")
+
+// Dynamic alerts
+aaF = aaTrig == "Once Per Bar Close" ? alert.freq_once_per_bar_close :
+     aaTrig == "Once Per Bar" ? alert.freq_once_per_bar : alert.freq_all
+
+if aaOn and aaSig and anyBuy
+    alert(buyMsg, aaF)
+if aaOn and aaSig and anySell
+    alert(sellMsg, aaF)
+if aaOn and aaTPOn and tp1Brk
+    alert("✅ TP1 | " + _tk, aaF)
+if aaOn and aaTPOn and tp2Brk
+    alert("✅✅ TP2 | " + _tk, aaF)
+if aaOn and aaTPOn and tp3Brk
+    alert("✅✅✅ TP3 | " + _tk, aaF)
+if aaOn and aaSLOn and slBrk
+    alert("🛑 SL | " + _tk, aaF)
+if aaOn and aaTrail and trailHit
+    alert("⚡ Trail SL | " + _tk, aaF)
+if aaOn and aaStruct and bosUp
+    alert("📈 BOS Up | " + _tk, aaF)
+if aaOn and aaStruct and bosDn
+    alert("📉 BOS Down | " + _tk, aaF)
+if aaOn and aaStruct and chochUp
+    alert("🔄 CHoCH Up | " + _tk, aaF)
+if aaOn and aaStruct and chochDn
+    alert("🔄 CHoCH Down | " + _tk, aaF)
+
+// Custom Alert Creator fires
+if (caS == "Buy" or caS == "Both") and anyBuy
+    alert(buyMsg, aaF)
+if (caS == "Sell" or caS == "Both") and anySell
+    alert(sellMsg, aaF)
+if (caTP == "TP1" or caTP == "All") and tp1Brk
+    alert("✅ TP1 | " + _tk, aaF)
+if (caTP == "TP2" or caTP == "All") and tp2Brk
+    alert("✅✅ TP2 | " + _tk, aaF)
+if (caTP == "TP3" or caTP == "All") and tp3Brk
+    alert("✅✅✅ TP3 | " + _tk, aaF)
+if (caSL == "Buy SL" or caSL == "Both") and slBrk and posDir == 1
+    alert("🛑 SL | " + _tk, aaF)
+if (caSL == "Sell SL" or caSL == "Both") and slBrk and posDir == -1
+    alert("🛑 SL | " + _tk, aaF)
+if (caDyn == "Buy" or caDyn == "Both") and trailHit and trailDir == 1
+    alert("⚡ Trail Exit Buy | " + _tk, aaF)
+if (caDyn == "Sell" or caDyn == "Both") and trailHit and trailDir == -1
+    alert("⚡ Trail Exit Sell | " + _tk, aaF)
+if (caCB == "Bullish" or caCB == "Both") and chBreakUp
+    alert("📈 Ch Break Up | " + _tk, aaF)
+if (caCB == "Bearish" or caCB == "Both") and chBreakDn
+    alert("📉 Ch Break Down | " + _tk, aaF)
+if (caTR == "Bullish" or caTR == "Both") and trXUp
+    alert("🎀 Ribbon Bull | " + _tk, aaF)
+if (caTR == "Bearish" or caTR == "Both") and trXDn
+    alert("🎀 Ribbon Bear | " + _tk, aaF)
+if (caMS == "Bullish" or caMS == "Both") and msrBullStep
+    alert("🪜 Stairs Bull | " + _tk, aaF)
+if (caMS == "Bearish" or caMS == "Both") and msrBearStep
+    alert("🪜 Stairs Bear | " + _tk, aaF)
+if (caTT == "Bullish" or caTT == "Both") and ttXUp
+    alert("🔼 Trail Bull | " + _tk, aaF)
+if (caTT == "Bearish" or caTT == "Both") and ttXDn
+    alert("🔽 Trail Bear | " + _tk, aaF)
+
+// ══════════════════════════════════════════════════════════════════════
+//                       WATERMARK
+// ══════════════════════════════════════════════════════════════════════
+
+var table wm = table.new(position.top_left, 1, 1, border_width=0)
+if barstate.islast
+    table.cell(wm, 0, 0, "Pro V4 [SMRT Algo]", text_color=color.new(color.white, 70),
+         text_size=size.small, bgcolor=color.new(color.black, 100))
